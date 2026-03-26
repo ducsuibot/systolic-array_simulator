@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Accelerator Simulator</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="header">
+        <h1>AI Accelerator Simulator</h1>
+        <div class="tab-menu">
+            <button class="tab-btn active" onclick="openTab('tab-systolic', this)">1. Systolic Array Core</button>
+            <button class="tab-btn" onclick="openTab('tab-conv', this)">2. 3D Conv (Channels & Filters)</button>
+        </div>
+    </div>
+
+    <div id="tab-systolic" class="tab-content active">
+        <div class="toolbar">
+            <div class="tool-group">
+                <label style="color: #d32f2f; font-weight: bold;">Core (NxN):</label> 
+                <input type="number" id="input-core-size" value="16" min="2" max="64" title="Kích thước mảng PE">
+                
+                <label>Data IFM:</label> <input type="number" id="input-ifm-len" value="16" min="1" max="256">
+                <label>Data WGT:</label> <input type="number" id="input-wgt-len" value="16" min="1" max="256">
+                <button id="btn-apply-config" class="btn-secondary">Cập nhật Lưới</button>
+            </div>
+            <div class="tool-group">
+                <button id="btn-zoom-out" class="btn-icon">➖</button>
+                <span id="zoom-level">100%</span>
+                <button id="btn-zoom-in" class="btn-icon">➕</button>
+            </div>
+        </div>
+        <div class="controls">
+            <button id="btn-random">Tạo Data Ngẫu Nhiên</button>
+            <input type="file" id="file-input" accept=".txt" />
+            <button id="btn-step" disabled>Chạy 1 Xung</button>
+            <button id="btn-auto" disabled>Auto Run</button>
+            <button id="btn-reset" class="btn-danger" disabled>🔄 Reset</button> 
+            <span id="cycle-count" class="badge">Cycle: 0</span>
+        </div>
+        <div class="scroll-view" id="main-scroll-view">
+            <div class="simulator-container">
+                <div class="empty-corner"></div>
+                <div id="wgt-fifos"></div>
+                <div id="ifm-fifos"></div>
+                <div id="pe-array"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="tab-conv" class="tab-content">
+        <div class="toolbar" style="margin-bottom: 10px; flex-wrap: wrap;">
+            <div class="tool-group">
+                <label>IFM Size (W):</label> <input type="number" id="conv-ifm-size" value="5" min="3" max="20">
+                <label>Kernel (K):</label> <input type="number" id="conv-k-size" value="3" min="1" max="7" step="2">
+                <label>Pad (P):</label> <input type="number" id="conv-pad" value="1" min="0" max="3">
+                <label>Stride (S):</label> <input type="number" id="conv-stride" value="1" min="1" max="3">
+            </div>
+            <div class="tool-group">
+                <label style="color:#d32f2f; font-weight:bold;">In Channels (Cin):</label> 
+                <input type="number" id="conv-cin" value="3" min="1" max="4">
+                <label style="color:#d32f2f; font-weight:bold;">Filters (Cout):</label> 
+                <input type="number" id="conv-cout" value="2" min="1" max="4">
+                <button id="btn-conv-apply" class="btn-secondary">Tạo Lưới 3D</button>
+            </div>
+            <div class="tool-group">
+                <button id="btn-conv-zoom-out" class="btn-icon">➖</button>
+                <span id="conv-zoom-level">100%</span>
+                <button id="btn-conv-zoom-in" class="btn-icon">➕</button>
+            </div>
+        </div>
+
+        <div class="controls" style="margin-bottom: 15px;">
+            <button id="btn-conv-step" disabled>Chạy 1 Bước</button>
+            <button id="btn-conv-auto" disabled>Auto Run</button>
+            <button id="btn-conv-reset" class="btn-danger">🔄 Reset</button>
+            
+            <div style="margin-left: auto; display: flex; align-items: center; gap: 10px;">
+                <label style="font-weight: bold;">Đang xem Filter số:</label>
+                <select id="filter-selector" style="padding: 5px; font-weight: bold;"></select>
+                <span id="conv-ofm-info" class="badge">Output Size: ? x ?</span>
+            </div>
+        </div>
+
+        <div class="scroll-view" id="conv-scroll-view" style="height: 55vh; margin-bottom: 20px;">
+            <div class="conv-visual-container" id="conv-visual-container">
+                <div class="matrix-box">
+                    <h3>Input (IFM + Pad) - <span id="label-cin"></span> Kênh</h3>
+                    <div id="conv-ifm-wrapper" class="channel-wrapper"></div>
+                </div>
+                <div class="matrix-box">
+                    <h3>Weight (Kernel) - <span id="label-wgt-cin"></span> Kênh</h3>
+                    <div id="conv-wgt-wrapper" class="channel-wrapper"></div>
+                </div>
+                <div class="matrix-box">
+                    <h3>Output (OFM) - Của Filter hiện tại</h3>
+                    <div id="conv-ofm-wrapper" class="channel-wrapper"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="log-container">
+            <h3>Chi tiết tính toán (Tính gộp tất cả các kênh)</h3>
+            <div class="table-scroll" style="max-height: 200px;">
+                <table id="conv-log-table">
+                    <thead>
+                        <tr>
+                            <th width="5%">Bước</th>
+                            <th width="15%">Tọa độ OFM (y, x)</th>
+                            <th width="70%">Công thức: Psum = Σ (IFM_c × WGT_c)</th>
+                            <th width="10%">Kết quả</th>
+                        </tr>
+                    </thead>
+                    <tbody id="conv-log-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function openTab(tabId, btn) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            btn.classList.add('active');
+        }
+    </script>
+    <script src="script.js"></script>
+    <script src="script_conv.js"></script>
+</body>
+</html>
